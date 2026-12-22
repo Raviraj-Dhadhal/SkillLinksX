@@ -469,7 +469,14 @@ namespace SkillLinksX.Helpers
                     string preview = messageText.Trim();
                     if (preview.Length > 60) preview = preview.Substring(0, 57) + "...";
 
-                    SendNotification(receiverId, $"New message from {senderName}", preview, "~/User/Messages.aspx");
+                    string targetUrl = "~/User/Messages.aspx?to=" + senderId;
+                    object receiverRole = ExecuteScalar("SELECT role_id FROM user_auth WHERE user_id = @rid", new SqlParameter("@rid", receiverId));
+                    if (receiverRole != null && Convert.ToInt32(receiverRole) == 3)
+                    {
+                        targetUrl = "~/Company/Messages.aspx?cid=" + senderId;
+                    }
+
+                    SendNotification(receiverId, $"New message from {senderName}", preview, targetUrl);
                 }
                 catch { }
 

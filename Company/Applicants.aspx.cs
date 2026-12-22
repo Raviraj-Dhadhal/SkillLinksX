@@ -9,7 +9,7 @@ using SkillLinksX.Helpers;
 namespace SkillLinksX.Company
 {
     // =========================================================================
-    // TSEE RUBRIC REQUIREMENT: Custom Delegates & Events
+    // Custom Delegates & Events
     // Used to notify and log when a candidate application status transitions.
     // =========================================================================
     public delegate void CandidateStatusChangedEventHandler(object sender, CandidateStatusEventArgs e);

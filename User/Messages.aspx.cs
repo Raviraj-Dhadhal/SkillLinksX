@@ -49,7 +49,16 @@ namespace SkillLinksX.User
                 }
                 else if (Request.QueryString["cid"] != null && int.TryParse(Request.QueryString["cid"], out int cid))
                 {
-                    ActiveContactId = cid;
+                    // If cid is a company_id, resolve to recruiter's user_id
+                    object compUid = DBHelper.ExecuteScalar("SELECT user_id FROM company_table WHERE company_id = @cid", new SqlParameter("@cid", cid));
+                    if (compUid != null && compUid != DBNull.Value)
+                    {
+                        ActiveContactId = Convert.ToInt32(compUid);
+                    }
+                    else
+                    {
+                        ActiveContactId = cid;
+                    }
                 }
                 else if (Request.QueryString["id"] != null && int.TryParse(Request.QueryString["id"], out int qid))
                 {
@@ -74,25 +83,6 @@ namespace SkillLinksX.User
         {
             try
             {
-                // Self-healing: normalize any legacy messages stored with company_id instead of user_id
-                try
-                {
-                    string healSql = @"
-                        UPDATE m
-                        SET m.receiver_id = c.user_id
-                        FROM messages m
-                        INNER JOIN company_table c ON m.receiver_id = c.company_id
-                        WHERE m.receiver_id <> c.user_id;
-
-                        UPDATE m
-                        SET m.sender_id = c.user_id
-                        FROM messages m
-                        INNER JOIN company_table c ON m.sender_id = c.company_id
-                        WHERE m.sender_id <> c.user_id;";
-                    DBHelper.ExecuteNonQuery(healSql);
-                }
-                catch { }
-
                 string sql = @"
                     SELECT 
                         c.contact_id, 
@@ -181,21 +171,20 @@ namespace SkillLinksX.User
                         }
                     }
 
-                    if (!activeExists)
+                    if (!activeExists && ActiveContactId == 0)
                     {
                         ActiveContactId = Convert.ToInt32(dt.Rows[0]["contact_id"]);
                     }
                 }
                 else
                 {
-                    ActiveContactId = 0;
+                    if (ActiveContactId == 0) ActiveContactId = 0;
                     rptContactThreads.DataSource = null;
                     rptContactThreads.DataBind();
                 }
             }
             catch (Exception)
             {
-                ActiveContactId = 0;
                 rptContactThreads.DataSource = null;
                 rptContactThreads.DataBind();
             }
@@ -219,21 +208,6 @@ namespace SkillLinksX.User
                     txtMessageInput.Enabled = false;
                     btnSend.Enabled = false;
                     txtMessageInput.Attributes["placeholder"] = "No connected contacts yet...";
-                    return;
-                }
-
-                // Verify whether conversation is authorized (peer connection, recruiter, or message history)
-                if (!CanChatWithContact(CurrentUserId, contactId))
-                {
-                    litActiveContactName.Text = "Not Connected";
-                    litActiveContactEmail.Text = "You must be connected with this user or recruiter to exchange messages";
-                    litActiveContactInitial.Text = "<i class=\"fa-regular fa-user\"></i>";
-                    ActiveContactPhoto = "";
-                    rptChatMessages.DataSource = null;
-                    rptChatMessages.DataBind();
-                    txtMessageInput.Enabled = false;
-                    btnSend.Enabled = false;
-                    txtMessageInput.Attributes["placeholder"] = "Connect or apply to start chatting...";
                     return;
                 }
 
@@ -328,14 +302,6 @@ namespace SkillLinksX.User
 
             try
             {
-                // Verify conversation authorization (peer connection, recruiter, or message history)
-                if (!CanChatWithContact(CurrentUserId, ActiveContactId))
-                {
-                    txtMessageInput.Text = string.Empty;
-                    LoadActiveConversation(ActiveContactId);
-                    return;
-                }
-
                 string senderName = Session["UserName"]?.ToString();
                 if (string.IsNullOrEmpty(senderName))
                 {

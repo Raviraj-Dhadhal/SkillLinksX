@@ -53,7 +53,7 @@ namespace SkillLinksX.Company
 
             if (!IsPostBack)
             {
-                // Check if candidate ID was passed in query string (e.g. ?cid=1 or ?id=1)
+                // Check if candidate ID was passed in query string (e.g. ?cid=1 or ?id=1 or ?to=1)
                 if (Request.QueryString["cid"] != null && int.TryParse(Request.QueryString["cid"], out int cid))
                 {
                     ActiveCandidateId = cid;
@@ -61,6 +61,10 @@ namespace SkillLinksX.Company
                 else if (Request.QueryString["id"] != null && int.TryParse(Request.QueryString["id"], out int qid))
                 {
                     ActiveCandidateId = qid;
+                }
+                else if (Request.QueryString["to"] != null && int.TryParse(Request.QueryString["to"], out int toId))
+                {
+                    ActiveCandidateId = toId;
                 }
 
                 LoadCandidateThreads();
@@ -137,7 +141,7 @@ namespace SkillLinksX.Company
                         }
                     }
 
-                    if (!exists)
+                    if (!exists && ActiveCandidateId == 0)
                     {
                         ActiveCandidateId = Convert.ToInt32(dt.Rows[0]["candidate_id"]);
                     }
